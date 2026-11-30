@@ -98,7 +98,7 @@ Linux configuration is `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release`, followe
 
 - [Baseline benchmark](BENCHMARK_REPORT.md) · [Baseline delivery and reproduction](BASELINE_REPRODUCTION.md) · [Baseline figures](examples/README.md)
 - [Robustness benchmark](ROBUSTNESS_BENCHMARK.md) · [Robustness delivery and reproduction](ROBUSTNESS_REPRODUCTION.md) · [Robustness figures](examples/phase2/README.md)
-- [Root causes](docs/research/root_cause_analysis.md) · [Experiment protocol](docs/research/experiment_protocol.md) · [Final verification](FINAL_TEST_REPORT.md)
+- [Root causes](docs/research/root_cause_analysis.md) · [Experiment protocol](docs/research/experiment_protocol.md) · [Final verification](FINAL_TEST_REPORT.md) ? [Experiment provenance](docs/experiment_provenance.md)
 
 ## Attribution
 

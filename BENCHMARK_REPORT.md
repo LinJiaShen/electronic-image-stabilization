@@ -1,6 +1,6 @@
 # Benchmark report
 
-Measured source commit `c36f9fe3d15d6ab8e53c90a266dfa68113e26b3e`. Platform `Windows-11-10.0.26300-SP0`. Run protocol in [benchmark methodology](docs/benchmark_methodology.md).
+Original measured source commit `c36f9fe3d15d6ab8e53c90a266dfa68113e26b3e`. Source-equivalent publication revision `b4c9c11`. Platform `Windows-11-10.0.26300-SP0`. Run protocol in [benchmark methodology](docs/benchmark_methodology.md).
 
 ## Combined synthetic fixture
 

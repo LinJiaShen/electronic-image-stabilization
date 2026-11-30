@@ -5766,5 +5766,6 @@
       "stdout": "150 frames, 29.97 FPS source, 10 smoothing look-ahead frames, 0 crop look-ahead frames, OpenCV 4.10.0"
     }
   },
-  "commit": "22bec0fcf08a5445c525d38a0f1391d32e4d97c8"
+  "commit": "22bec0fcf08a5445c525d38a0f1391d32e4d97c8",
+  "publication_revision": "17a1da503ab2ddc8a8f2f3a696ca38845c86d367"
 }

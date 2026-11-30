@@ -1,6 +1,6 @@
 # Robustness delivery report
 
-Robustness is on the local `phase2/robustness` branch. `main` and `phase1-baseline` retain Baseline delivery `7e7f908`. Measured Baseline source remains `c36f9fe`. The Baseline benchmark files, figures and local artifacts remain available.
+The robustness research snapshot is on `phase2/robustness`. The Baseline delivery snapshot is on `phase1-baseline`. Original measured revisions and their source-equivalent publication revisions are listed in [experiment provenance](docs/experiment_provenance.md).
 
 The robustness workflow records forward and backward tracking validity, spatial support, candidate and applied transforms, rejection and fallback reasons, feature reset and confidence. Opt-in methods add three-sided edge consensus, gain-controlled compensation, causal average, EMA, adaptive Kalman and fixed-lag Gaussian smoothing. The experiment suite evaluates all B0–B5 variants, separate tracking probes, independent real-video proxies, four geometric models and two synthetic seeds.
 
@@ -22,7 +22,7 @@ The robustness workflow records forward and backward tracking validity, spatial 
 Set up the compiler and OpenCV DLL path as in [README](README.md). Use a separate worktree for the frozen source. Reuse the Baseline synthetic fixture under `artifacts/experiments/combined` or regenerate it with the Baseline instructions. baseline real inputs are reused if present and fetched by the existing checksum-pinned helper otherwise.
 
 ```powershell
-git worktree add --detach ../eis-phase1 7e7f908
+git worktree add --detach ../eis-phase1 phase1-baseline
 cmake -S ../eis-phase1 -B ../eis-phase1/build -G "Visual Studio 16 2019" -A x64 "-DOpenCV_DIR=$env:TEMP/opencv/build"
 cmake --build ../eis-phase1/build --config Release
 cmake -S . -B build-phase2 -G "Visual Studio 16 2019" -A x64 "-DOpenCV_DIR=$env:TEMP/opencv/build"
@@ -38,6 +38,6 @@ python tools/report_phase2.py artifacts/phase2 ROBUSTNESS_BENCHMARK.md
 python tools/plot_phase2.py artifacts/phase2 examples/phase2
 ```
 
-The local run reused `build/Release/stabilize_video.exe` from Baseline and compared status and eight matrix-derived telemetry fields directly. Development measurements used the instrumented working tree against frozen protocol commit `22bec0f`. The same algorithm was committed in `2fe2f32` and held-out evaluation used a clean Release build. CTest and the three Python tests passed on Windows, including an abrupt-motion regression for identity correction on invalid estimates. Hosted CI was not run.
+The local run reused `build/Release/stabilize_video.exe` from Baseline and compared status and eight matrix-derived telemetry fields directly. Development measurements used the instrumented working tree against original frozen protocol commit `22bec0f`. The same algorithm was committed in original revision `2fe2f32` and held-out evaluation used a clean Release build. CTest and the three Python tests passed on Windows, including an abrupt-motion regression for identity correction on invalid estimates. Hosted CI was not run.
 
 Comparison clips are generated under `artifacts/phase2/development/pedestrians`, `artifacts/phase2/development/riding`, `artifacts/phase2/heldout/foreground` and `artifacts/phase2/heldout/handheld`, each as `comparison.avi`. Raw CSVs, source checksums and generated fixture truth remain under the ignored artifact tree. The Git numerical summaries preserve failed configurations and support audit without large videos.
