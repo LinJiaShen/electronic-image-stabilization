@@ -1,5 +1,6 @@
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <opencv2/imgproc.hpp>
 #include <stdexcept>
 
@@ -50,6 +51,11 @@ void Estimation() {
   Check(fit.status == "ok", "Translation status");
   Near(fit.matrix(0, 2), 5);
   Near(fit.matrix(1, 2), -2);
+  Check(eis::Estimate(a, b, {0, 200}, translation).status == "invalid_geometry",
+        "Empty geometry must fail");
+  b[0].x = std::numeric_limits<float>::quiet_NaN();
+  Check(eis::Estimate(a, b, {200, 200}, translation).status == "invalid_geometry",
+        "Nonfinite correspondence must fail");
   a.assign(12, {20, 20});
   b.assign(12, {25, 18});
   Check(eis::Estimate(a, b, {200, 200}, translation).status == "degenerate_support",

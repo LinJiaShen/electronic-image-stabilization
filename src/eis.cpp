@@ -130,6 +130,16 @@ static Motion Fit(const std::vector<cv::Point2f>& from, const std::vector<cv::Po
 
 Motion Estimate(const std::vector<cv::Point2f>& from, const std::vector<cv::Point2f>& to,
                 cv::Size size, const Options& options) {
+  const auto nonfinite = [](const cv::Point2f& point) {
+    return !std::isfinite(point.x) || !std::isfinite(point.y);
+  };
+  if (size.width <= 0 || size.height <= 0 ||
+      std::any_of(from.begin(), from.end(), nonfinite) ||
+      std::any_of(to.begin(), to.end(), nonfinite)) {
+    Motion invalid;
+    invalid.status = "invalid_geometry";
+    return invalid;
+  }
   auto global = Fit(from, to, size, options);
   if (!options.edges || from.size() != to.size() || global.ratio >= .85) return global;
   const auto sides = [&](const cv::Point2f& point) {
