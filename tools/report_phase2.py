@@ -1,4 +1,4 @@
-"""Summarize measured Phase II artifacts and verify frozen baseline equivalence."""
+"""Summarize measured Robustness artifacts and verify frozen baseline equivalence."""
 
 import argparse
 import json
@@ -37,11 +37,11 @@ def build(root, output):
 
     dev, held = read("development"), read("heldout")
     synthetic = held["synthetic"]
-    lines = ["# Phase II benchmark report", "",
-             "Timing is measured algorithm-stage work on the Phase I Windows host with one OpenCV "
+    lines = ["# Robustness benchmark report", "",
+             "Timing is measured algorithm-stage work on the same Windows host with one OpenCV "
              "thread. Decode, encode, grayscale conversion and telemetry I/O are excluded. "
              "Development and held-out numerical records are stored in benchmarks/phase2.", "",
-             "## Phase I reproduction", "",
+             "## Baseline reproduction", "",
              "| Fixture | Frames | Largest absolute B0 vs frozen coefficient difference |",
              "|---|---:|---:|"]
     for case, (frames, delta) in verify_baseline(root).items():
@@ -49,8 +49,7 @@ def build(root, output):
     clean = synthetic["phase1_clean"]
     lines += ["", f"Clean fixture transfer RMS was {clean['B0']['transfer_px']:.6f} px for B0 "
               f"and {clean['B5']['transfer_px']:.6f} px for B5. Fallbacks were "
-              f"{clean['B0']['fallbacks']} and {clean['B5']['fallbacks']}. The acceptance threshold "
-              "is max(0.025 px, twice B0) with no extra fallbacks.", "",
+              f"{clean['B0']['fallbacks']} and {clean['B5']['fallbacks']}.", "",
               "## Held-out synthetic ablation", "",
               "Each cell gives center jitter in px RMS and fallback count. Every interval is included.", "",
               "| Fixture | " + " | ".join(ABLATIONS) + " |",

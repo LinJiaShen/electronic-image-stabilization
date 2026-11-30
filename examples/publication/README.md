@@ -6,3 +6,12 @@ Regenerate the GIFs with `python tools/make_publication_previews.py artifacts ex
 |---|---|
 
 The handheld panel is cropped from the public-domain source and the riding excerpt is transcoded, cropped and annotated. See [attribution and license links](../../ATTRIBUTION.md).
+
+| Preview | Source and comparison |
+|---|---|
+| [Synthetic](synthetic.gif) | Shaken input, Gaussian baseline, and intended reference |
+| [Foreground](foreground.gif) | Held-out static-camera fixture, original, Gaussian baseline, and edge + confidence |
+| [Handheld](handheld.gif) | Oggencoder?s public-domain original panel and the two stabilization outputs |
+| [Riding](riding.gif) | Rose Abrams, CC BY 4.0, original and the two stabilization outputs |
+
+See [media attribution](../../ATTRIBUTION.md) for sources and licenses.

@@ -2,13 +2,13 @@
 
 A C++17 and OpenCV research prototype that estimates dominant image motion from video, smooths the accumulated path, and resamples each frame once. The experiments use synthetic ground truth and independent real-video proxies to show where global stabilization helps and where it fails.
 
-![Synthetic stabilization comparison](examples/preview.gif)
+![Shaken input, Gaussian baseline, and intended reference at equal crop](examples/publication/synthetic.gif)
 
 ## Key findings
 
 - On the held-out textured foreground fixture, edge-supported estimation reduced **background transfer error from 8.301 to 0.193 px RMS**. Edge fitting plus confidence control reduced **artificial center jitter from 2.833 to 0.124 px RMS**.
-- On held-out handheld footage, Baseline reduced the **apparent-motion proxy from 2.120 to 1.199 px RMS** across all **149** frame pairs. The combined Robustness variant measured **1.245 px**. These are background-feature measurements from actual output frames.
-- Robustness preserved **0.007822 px** clean-fixture transfer RMS with zero fallbacks. On riding footage, fewer fallbacks came with a worse proxy, and the proxy did not improve.
+- On held-out handheld footage, the Gaussian baseline reduced the **apparent-motion proxy from 2.120 to 1.199 px RMS** across all **149** frame pairs. The edge-supported variant with confidence control measured **1.245 px**. These are background-feature measurements from actual output frames.
+- Edge-supported fitting preserved **0.007822 px** clean-fixture transfer RMS with zero fallbacks. On riding footage, fewer fallbacks coincided with higher apparent motion.
 
 ## System architecture
 
@@ -33,11 +33,13 @@ Riding failures averaged 259 accepted correspondences after forward–backward f
 
 ### Dynamic foreground
 
+![Static-camera foreground at equal crop](examples/publication/foreground.gif)
 
 The camera is fixed and only the foreground moves. An apparently strong global fit can follow the foreground and induce artificial background motion. Edge support helped when textured background was visible. Low-texture background defeated the prior.
 
-### Held-out real handheld evaluation
+### Handheld video
 
+![Handheld comparison at equal crop](examples/publication/handheld.gif)
 
 The independent evaluator matches ORB features in a predefined background region and scores the common valid frame pairs at equal crop. The apparent center displacement includes intended motion and can be affected by foreground leakage. The clip has no ground-truth camera trajectory. [Source and dedication](ATTRIBUTION.md).
 
@@ -73,7 +75,7 @@ Baseline measurements are medians across three runs on a Ryzen 7 5700X3D with on
 
 ![Representative optical-flow failures on pedestrians and riding](examples/phase2/05_optical_flow_failures.png)
 
-On riding, edge fitting reduced fallbacks from 109 to 83 while the apparent center RMS rose from 14.506 to 14.623 px across 46 common pairs. Large foregrounds, missing background texture, parallax, saturation, cuts, and blur can invalidate a single global transform. Pose hold loses the rejected increment. The prototype estimates 2D motion and uses nominal FPS. It has no depth, inertial, or rolling-shutter model. [Negative results](docs/research/negative_results.md) · [Limitations](docs/limitations.md).
+On riding, edge fitting reduced fallbacks from 109 to 83 while the apparent center RMS rose from 14.506 to 14.623 px across 46 common pairs. [Riding comparison](examples/publication/riding.gif). Large foregrounds, missing background texture, parallax, saturation, cuts, and blur can invalidate a single global transform. Pose hold loses the rejected increment. The prototype estimates 2D motion and uses nominal FPS. It has no depth, inertial, or rolling-shutter model. [Negative results](docs/research/negative_results.md) · [Limitations](docs/limitations.md).
 
 ## Build and reproduce
 
@@ -96,8 +98,8 @@ Linux configuration is `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release`, followe
 
 ## Research reports
 
-- [Baseline benchmark](BENCHMARK_REPORT.md) · [Baseline delivery and reproduction](BASELINE_REPRODUCTION.md) · [Baseline figures](examples/README.md)
-- [Robustness benchmark](ROBUSTNESS_BENCHMARK.md) · [Robustness delivery and reproduction](ROBUSTNESS_REPRODUCTION.md) · [Robustness figures](examples/phase2/README.md)
+- [Baseline benchmark](BENCHMARK_REPORT.md) · [Reproduce the baseline](BASELINE_REPRODUCTION.md) · [Baseline figures](examples/README.md)
+- [Robustness benchmark](ROBUSTNESS_BENCHMARK.md) · [Reproduce the robustness experiments](ROBUSTNESS_REPRODUCTION.md) · [Robustness figures](examples/phase2/README.md)
 - [Root causes](docs/research/root_cause_analysis.md) · [Experiment protocol](docs/research/experiment_protocol.md) · [Final verification](FINAL_TEST_REPORT.md) ? [Experiment provenance](docs/experiment_provenance.md)
 
 ## Attribution

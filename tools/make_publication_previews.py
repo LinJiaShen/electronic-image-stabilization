@@ -59,13 +59,13 @@ def main(artifacts, destination):
     destination.mkdir(parents=True, exist_ok=True)
     combined = artifacts / "experiments/combined"
     preview([combined / f"{name}.avi" for name in ("input", "gaussian", "reference")],
-            ("Shaken input", "Phase I Gaussian", "Intended reference"),
+            ("Shaken input", "Gaussian baseline", "Intended reference"),
             destination / "synthetic.gif", zoom_first=True)
     for name, split in (("foreground", "heldout"), ("handheld", "heldout"),
                         ("riding", "development")):
         folder = artifacts / "phase2" / split / name
         preview([folder / f"{variant}.avi" for variant in ("original", "B0", "B5")],
-                ("Original at equal crop", "Phase I Gaussian", "Phase II edge + confidence"),
+                ("Original at equal crop", "Gaussian baseline", "Edge + confidence"),
                 destination / f"{name}.gif")
 
 
