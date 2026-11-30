@@ -5,6 +5,12 @@ A C++17 and OpenCV research prototype for stabilizing video from image measureme
 ![Shaken input, Gaussian stabilization and intended reference](examples/preview.jpg)
 
 
+## Robustness robustness research
+
+The robustness branch adds optional edge-supported fitting, confidence-controlled correction, and causal or bounded-look-ahead smoothing. Default flags preserve baseline behavior. On a held-out textured static-camera scene, edge finding reduced background transfer error from 8.30 to 0.19 px RMS. The riding development excerpt still had many rejected estimates and the common-subset proxy worsened despite fewer fallbacks. On a held-out handheld excerpt, both Gaussian variants improved the apparent-motion proxy relative to the input, with the Baseline configuration scoring better than the combined Robustness variant.
+
+See the [Robustness delivery report](ROBUSTNESS_REPRODUCTION.md), [measured benchmarks](ROBUSTNESS_BENCHMARK.md), [frozen protocol](docs/research/experiment_protocol.md), and [figure inventory](examples/phase2/README.md). Baseline numerical results and plots below remain historical baseline records.
+
 ## Pipeline
 
 ![Stabilization and evaluation pipeline](examples/figures/01_architecture.png)

@@ -11,6 +11,8 @@ import numpy as np
 
 from evaluate_stabilization import evaluate, spectrum
 from generate_synthetic_video import generate
+from phase2_fixtures import generate as generate_layered
+from phase2_proxy import rows
 
 
 class PipelineTest(unittest.TestCase):
@@ -19,6 +21,23 @@ class PipelineTest(unittest.TestCase):
         frequency, power = spectrum(np.sin(2 * np.pi * 5 * time), 30)
         self.assertAlmostEqual(frequency[np.argmax(power)], 5)
         self.assertAlmostEqual(power.sum(), .5)
+
+    def test_failed_motion_disables_confidence_correction(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            generate_layered(directory, "abrupt", seed=101, frames=49)
+            telemetry = directory / "frames.csv"
+            subprocess.run([str(EXE), "--input", str(directory / "input.avi"), "--metrics",
+                            str(telemetry), "--benchmark", "yes", "--confidence", "yes"],
+                           check=True, capture_output=True)
+            data = rows(telemetry)
+            failure = next(i for i, row in enumerate(data) if row["fallback_reason"])
+            row = data[failure]
+            self.assertEqual(row["reinitialized"], "1")
+            self.assertEqual(row["correction_gain"], "0")
+            self.assertEqual(float(row["correction_center_px"]), 0)
+            if data[failure + 1]["status"] == "ok":
+                self.assertLessEqual(float(data[failure + 1]["correction_gain"]), .2)
 
     def test_video(self):
         with tempfile.TemporaryDirectory() as temporary:

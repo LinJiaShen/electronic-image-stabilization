@@ -1,0 +1,224 @@
+{
+  "foreground": {
+    "lk_pairwise": {
+      "steps": 64,
+      "fallbacks": 0,
+      "recovered": 0,
+      "transfer_rms": 5.3591615159298165,
+      "candidates": 357.8125,
+      "mean_ms": 11.884370307598147
+    },
+    "no_grid": {
+      "steps": 64,
+      "fallbacks": 0,
+      "recovered": 0,
+      "transfer_rms": 7.801078368666406,
+      "candidates": 350.203125,
+      "mean_ms": 13.076681243546773
+    },
+    "lower_quality": {
+      "steps": 64,
+      "fallbacks": 0,
+      "recovered": 0,
+      "transfer_rms": 5.3591615159298165,
+      "candidates": 357.8125,
+      "mean_ms": 12.334109371295199
+    },
+    "higher_quality": {
+      "steps": 64,
+      "fallbacks": 0,
+      "recovered": 0,
+      "transfer_rms": 5.3591615159298165,
+      "candidates": 357.8125,
+      "mean_ms": 12.563353127916344
+    },
+    "larger_window": {
+      "steps": 64,
+      "fallbacks": 0,
+      "recovered": 0,
+      "transfer_rms": 5.565855533033362,
+      "candidates": 359.265625,
+      "mean_ms": 23.511648434578092
+    },
+    "deeper_pyramid": {
+      "steps": 64,
+      "fallbacks": 0,
+      "recovered": 0,
+      "transfer_rms": 5.359160812906685,
+      "candidates": 357.8125,
+      "mean_ms": 17.489165633378434
+    },
+    "adaptive_window": {
+      "steps": 64,
+      "fallbacks": 0,
+      "recovered": 0,
+      "transfer_rms": 5.519598760563644,
+      "candidates": 358.109375,
+      "mean_ms": 15.791090612765402
+    },
+    "orb": {
+      "steps": 64,
+      "fallbacks": 0,
+      "recovered": 0,
+      "transfer_rms": 8.23808501118673,
+      "candidates": 623.046875,
+      "mean_ms": 27.063398438258446
+    },
+    "orb_recovery": {
+      "steps": 64,
+      "fallbacks": 0,
+      "recovered": 0,
+      "transfer_rms": 5.3591615159298165,
+      "candidates": 357.8125,
+      "mean_ms": 11.387862501578638
+    }
+  },
+  "abrupt": {
+    "lk_pairwise": {
+      "steps": 64,
+      "fallbacks": 2,
+      "recovered": 0,
+      "transfer_rms": 18.37364128687698,
+      "candidates": 346.25,
+      "mean_ms": 12.926329676702153
+    },
+    "no_grid": {
+      "steps": 64,
+      "fallbacks": 2,
+      "recovered": 0,
+      "transfer_rms": 18.373641196744256,
+      "candidates": 338.421875,
+      "mean_ms": 15.507982818235178
+    },
+    "lower_quality": {
+      "steps": 64,
+      "fallbacks": 2,
+      "recovered": 0,
+      "transfer_rms": 18.37364128687698,
+      "candidates": 346.25,
+      "mean_ms": 13.308601570315659
+    },
+    "higher_quality": {
+      "steps": 64,
+      "fallbacks": 2,
+      "recovered": 0,
+      "transfer_rms": 18.37364128831283,
+      "candidates": 346.234375,
+      "mean_ms": 12.258573444341891
+    },
+    "larger_window": {
+      "steps": 64,
+      "fallbacks": 2,
+      "recovered": 0,
+      "transfer_rms": 18.37364275429405,
+      "candidates": 347.46875,
+      "mean_ms": 20.41105000898824
+    },
+    "deeper_pyramid": {
+      "steps": 64,
+      "fallbacks": 2,
+      "recovered": 0,
+      "transfer_rms": 18.373641286687207,
+      "candidates": 346.078125,
+      "mean_ms": 14.29616249697574
+    },
+    "adaptive_window": {
+      "steps": 64,
+      "fallbacks": 2,
+      "recovered": 0,
+      "transfer_rms": 18.373641787982795,
+      "candidates": 346.71875,
+      "mean_ms": 16.447137497380027
+    },
+    "orb": {
+      "steps": 64,
+      "fallbacks": 0,
+      "recovered": 0,
+      "transfer_rms": 0.19572528358680003,
+      "candidates": 632.78125,
+      "mean_ms": 25.690876556836884
+    },
+    "orb_recovery": {
+      "steps": 64,
+      "fallbacks": 0,
+      "recovered": 2,
+      "transfer_rms": 0.0453837391099325,
+      "candidates": 360.59375,
+      "mean_ms": 14.926668742191396
+    }
+  },
+  "clipping": {
+    "lk_pairwise": {
+      "steps": 64,
+      "fallbacks": 22,
+      "recovered": 0,
+      "transfer_rms": 4.13446434144576,
+      "candidates": 133.890625,
+      "mean_ms": 18.581112501124153
+    },
+    "no_grid": {
+      "steps": 64,
+      "fallbacks": 23,
+      "recovered": 0,
+      "transfer_rms": 4.256446939220559,
+      "candidates": 132.671875,
+      "mean_ms": 19.022553124159458
+    },
+    "lower_quality": {
+      "steps": 64,
+      "fallbacks": 22,
+      "recovered": 0,
+      "transfer_rms": 4.13446434144576,
+      "candidates": 133.890625,
+      "mean_ms": 20.730356247440795
+    },
+    "higher_quality": {
+      "steps": 64,
+      "fallbacks": 22,
+      "recovered": 0,
+      "transfer_rms": 4.13446434144576,
+      "candidates": 133.890625,
+      "mean_ms": 25.721168756717816
+    },
+    "larger_window": {
+      "steps": 64,
+      "fallbacks": 15,
+      "recovered": 0,
+      "transfer_rms": 3.6177901996816537,
+      "candidates": 165.25,
+      "mean_ms": 43.651698437315645
+    },
+    "deeper_pyramid": {
+      "steps": 64,
+      "fallbacks": 23,
+      "recovered": 0,
+      "transfer_rms": 4.259221617034982,
+      "candidates": 133.5,
+      "mean_ms": 19.67760155821452
+    },
+    "adaptive_window": {
+      "steps": 64,
+      "fallbacks": 21,
+      "recovered": 0,
+      "transfer_rms": 4.078699479989027,
+      "candidates": 143.703125,
+      "mean_ms": 25.55163437318697
+    },
+    "orb": {
+      "steps": 64,
+      "fallbacks": 14,
+      "recovered": 0,
+      "transfer_rms": 3.555997909161105,
+      "candidates": 297.78125,
+      "mean_ms": 21.416925001176423
+    },
+    "orb_recovery": {
+      "steps": 64,
+      "fallbacks": 10,
+      "recovered": 12,
+      "transfer_rms": 2.923608171466245,
+      "candidates": 209.46875,
+      "mean_ms": 23.098857813238283
+    }
+  }
+}

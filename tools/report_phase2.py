@@ -104,15 +104,18 @@ def build(root, output):
                      f"{s['low_power_ratio']:.3f} | {s['p95_ms']:.2f} |")
     lines += ["", "## Motion model validation", "",
               "All model fits use B0 LK observations, with interleaved tiles held out. "
-              "Correspondence residuals include foreground points. Background point transfer "
+              "Correspondence residuals include foreground points and individual distances "
+              "are capped at 50 px before calculating RMS. Background point transfer "
               "uses independent synthetic truth. Neither fitted residual nor held-out image "
               "correspondence residual alone identifies the camera.", "",
               "| Fixture | Model | DOF | Truth RMS (px) | Held-out RMS / diagonal | "
               "Held-out points | Invalid fits |", "|---|---|---:|---:|---:|---:|---:|"]
     for case in ("mixed", "foreground", "parallax"):
         for name, s in held["models"][case].items():
+            normalized = s["normalized_holdout_rms"]
+            ratio = "—" if normalized is None else f"{normalized:.6f}"
             lines.append(f"| {case} | {name} | {s['dof']} | {s['truth_rms']:.3f} | "
-                         f"{num(s['normalized_holdout_rms'])} | {s['holdout_count']} | {s['failures']} |")
+                         f"{ratio} | {s['holdout_count']} | {s['failures']} |")
     frontend_path = root / "development/frontends.json"
     if frontend_path.is_file():
         lines += ["", "## Isolated tracking frontend experiments", "",
