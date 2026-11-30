@@ -1,6 +1,7 @@
 #include "eis/eis.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <limits>
@@ -17,6 +18,12 @@ double Elapsed(Clock::time_point start) {
 }
 bool Inside(const cv::Point2f& p, cv::Size size) {
   return p.x >= 0 && p.y >= 0 && p.x < size.width && p.y < size.height;
+}
+double Coverage(const std::vector<cv::Point2f>& points, cv::Size size) {
+  if (points.size() < 3) return 0;
+  std::vector<cv::Point2f> hull;
+  cv::convexHull(points, hull);
+  return cv::contourArea(hull) / size.area();
 }
 }  // namespace
 
@@ -39,8 +46,8 @@ Matrix Zoom(cv::Size size, double zoom) {
       {(1 - zoom) * (size.width - 1) / 2, (1 - zoom) * (size.height - 1) / 2, 0, std::log(zoom)});
 }
 
-Motion Estimate(const std::vector<cv::Point2f>& from, const std::vector<cv::Point2f>& to,
-                cv::Size size, const Options& options) {
+static Motion Fit(const std::vector<cv::Point2f>& from, const std::vector<cv::Point2f>& to,
+                  cv::Size size, const Options& options) {
   Motion result;
   result.from = from;
   result.to = to;
@@ -100,12 +107,11 @@ Motion Estimate(const std::vector<cv::Point2f>& from, const std::vector<cv::Poin
   }
   result.inliers = static_cast<int>(support.size());
   result.ratio = static_cast<double>(support.size()) / from.size();
+  result.coverage = Coverage(support, size);
+  result.residual = support.empty() ? 0 : std::sqrt(squared_error / support.size());
+  result.candidate = Decompose(candidate, 0);
   result.status = "insufficient_inliers";
   if (result.inliers < 6 || result.ratio < 0.45) return result;
-  result.residual = std::sqrt(squared_error / support.size());
-  std::vector<cv::Point2f> hull;
-  cv::convexHull(support, hull);
-  result.coverage = cv::contourArea(hull) / size.area();
   result.status = "degenerate_support";
   if (result.coverage < 0.015) return result;
   result.status = "high_residual";
@@ -122,6 +128,68 @@ Motion Estimate(const std::vector<cv::Point2f>& from, const std::vector<cv::Poin
   return result;
 }
 
+Motion Estimate(const std::vector<cv::Point2f>& from, const std::vector<cv::Point2f>& to,
+                cv::Size size, const Options& options) {
+  auto global = Fit(from, to, size, options);
+  if (!options.edges || from.size() != to.size() || global.ratio >= .85) return global;
+  const auto sides = [&](const cv::Point2f& point) {
+    return std::array<bool, 4>{point.x < .2 * size.width, point.x >= .8 * size.width,
+                               point.y < .2 * size.height, point.y >= .8 * size.height};
+  };
+  std::vector<cv::Point2f> edge_from, edge_to;
+  for (size_t i = 0; i < from.size(); ++i) {
+    auto side = sides(from[i]);
+    if (std::none_of(side.begin(), side.end(), [](bool value) { return value; })) continue;
+    edge_from.push_back(from[i]);
+    edge_to.push_back(to[i]);
+  }
+  auto edge = Fit(edge_from, edge_to, size, options);
+  if (edge.status != "ok" || edge.coverage < .15 || edge.inliers < 18) return global;
+  std::array<int, 4> counts{};
+  for (size_t i = 0; i < edge_from.size(); ++i) {
+    if (!edge.mask[i]) continue;
+    auto side = sides(edge_from[i]);
+    for (size_t s = 0; s < side.size(); ++s) counts[s] += side[s];
+  }
+  if (std::count_if(counts.begin(), counts.end(), [](int n) { return n >= 4; }) < 3) {
+    return global;
+  }
+  if (global.status == "ok") {
+    double largest = 0;
+    for (double x : {.1, .9}) {
+      for (double y : {.1, .9}) {
+        largest = std::max(largest, cv::norm((edge.matrix - global.matrix) *
+                                             cv::Vec3d(x * size.width, y * size.height, 1)));
+      }
+    }
+    if (largest <= options.threshold) return global;
+  }
+  edge.fit = "edge";
+  edge.from = from;
+  edge.to = to;
+  edge.mask.assign(from.size(), 0);
+  for (size_t i = 0; i < from.size(); ++i) {
+    const auto mapped = edge.matrix * cv::Vec3d(from[i].x, from[i].y, 1);
+    edge.mask[i] = std::hypot(mapped[0] - to[i].x, mapped[1] - to[i].y) <= options.threshold;
+  }
+  return edge;
+}
+
+double Confidence(const Motion& motion) {
+  if (motion.status == "initial") return 1;
+  if (motion.status != "ok") return 0;
+  return std::min({1., motion.ratio / .7, motion.coverage / .35, 1. / (1. + motion.fb),
+                   1. / (1. + .5 * motion.residual)});
+}
+
+Matrix ScaleCorrection(const Matrix& correction, double gain, cv::Size size) {
+  if (gain <= 0) return Matrix::eye();
+  if (gain >= 1) return correction;
+  const double x = (size.width - 1) / 2., y = (size.height - 1) / 2.;
+  const auto center = Compose({x, y, 0, 0});
+  return center * Compose(gain * Decompose(center.inv() * correction * center, 0)) * center.inv();
+}
+
 Motion Tracker::Update(const cv::Mat& frame) {
   if (frame.empty() || frame.depth() != CV_8U || (frame.channels() != 1 && frame.channels() != 3) ||
       (!previous_.empty() && frame.size() != previous_.size())) {
@@ -129,6 +197,7 @@ Motion Tracker::Update(const cv::Mat& frame) {
     points_.clear();
     Motion failure;
     failure.status = "invalid_frame";
+    failure.reset = true;
     return failure;
   }
   cv::Mat gray;
@@ -145,8 +214,11 @@ Motion Tracker::Update(const cv::Mat& frame) {
     const auto tracking_start = Clock::now();
     double total_fb = 0;
     if (!points_.empty()) {
-      cv::calcOpticalFlowPyrLK(previous_, gray, points_, forward, valid_forward, errors);
-      cv::calcOpticalFlowPyrLK(gray, previous_, forward, backward, valid_backward, errors);
+      const cv::Size window(options_.lk_window, options_.lk_window);
+      cv::calcOpticalFlowPyrLK(previous_, gray, points_, forward, valid_forward, errors, window,
+                               options_.lk_depth);
+      cv::calcOpticalFlowPyrLK(gray, previous_, forward, backward, valid_backward, errors, window,
+                               options_.lk_depth);
       for (size_t i = 0; i < points_.size(); ++i) {
         const double fb = cv::norm(points_[i] - backward[i]);
         if (valid_forward[i] && valid_backward[i] && Inside(forward[i], gray.size()) &&
@@ -162,13 +234,19 @@ Motion Tracker::Update(const cv::Mat& frame) {
     const double track_ms = Elapsed(tracking_start);
     const auto start = Clock::now();
     result = Estimate(from, to, gray.size(), options_);
+    result.forward = static_cast<int>(std::count(valid_forward.begin(), valid_forward.end(), 1));
+    for (size_t i = 0; i < valid_forward.size(); ++i) {
+      result.backward += valid_forward[i] && valid_backward[i];
+    }
+    result.feature_coverage = Coverage(from, gray.size());
+    result.reset = result.status != "ok";
     result.estimate_ms = Elapsed(start);
     result.track_ms = track_ms;
     result.fb = from.empty() ? 0 : total_fb / from.size();
     result.rejected = static_cast<int>(rejected.size());
     result.rejected_from = std::move(rejected);
     points_.clear();
-    if (result.status == "ok") {
+    if (result.status == "ok" && !options_.fresh) {
       for (size_t i = 0; i < to.size(); ++i) {
         if (result.mask[i]) points_.push_back(to[i]);
       }
@@ -209,12 +287,13 @@ Motion Tracker::Update(const cv::Mat& frame) {
   return result;
 }
 
-Pose Kalman::Update(const Pose& measure, double dt) {
+Pose Kalman::Update(const Pose& measure, double dt, double variance_factor) {
   const cv::Vec4d scales(1, 1, 0.003, 0.003);
   const cv::Matx22d transition(1, dt, 0, 1);
   const cv::Matx22d acceleration(dt * dt * dt / 3, dt * dt / 2, dt * dt / 2, dt);
   const cv::Matx22d identity = cv::Matx22d::eye();
   Pose output;
+  const double variance = r_ * variance_factor;
   for (int i = 0; i < 4; ++i) {
     if (!initialized_) {
       state_[i] = {measure[i] / scales[i], 0};
@@ -222,10 +301,10 @@ Pose Kalman::Update(const Pose& measure, double dt) {
     } else {
       state_[i] = transition * state_[i];
       auto p = transition * covariance_[i] * transition.t() + q_ * acceleration;
-      const cv::Vec2d gain(p(0, 0) / (p(0, 0) + r_), p(1, 0) / (p(0, 0) + r_));
+      const cv::Vec2d gain(p(0, 0) / (p(0, 0) + variance), p(1, 0) / (p(0, 0) + variance));
       state_[i] += gain * (measure[i] / scales[i] - state_[i][0]);
       const auto update = identity - cv::Matx22d(gain[0], 0, gain[1], 0);
-      covariance_[i] = update * p * update.t() + r_ * (gain * gain.t());
+      covariance_[i] = update * p * update.t() + variance * (gain * gain.t());
     }
     output[i] = state_[i][0] * scales[i];
   }
@@ -234,26 +313,38 @@ Pose Kalman::Update(const Pose& measure, double dt) {
 }
 
 std::vector<Pose> Smooth(const std::vector<Pose>& poses, const std::string& method, int radius,
-                         double sigma, double dt, double q, double r) {
+                         double sigma, double dt, double q, double r, int lag,
+                         const std::vector<double>& confidence) {
   if (method == "original") return poses;
-  if (method != "kalman" && method != "average" && method != "gaussian") {
+  if (method != "kalman" && method != "average" && method != "gaussian" &&
+      method != "causal_average" && method != "ema" && method != "fixed_lag" &&
+      method != "adaptive_kalman") {
     throw std::invalid_argument("Unknown smoothing method");
   }
   std::vector<Pose> result;
   result.reserve(poses.size());
   Kalman filter(q, r);
   for (int i = 0; i < static_cast<int>(poses.size()); ++i) {
-    if (method == "kalman") {
-      result.push_back(filter.Update(poses[i], dt));
+    if (method == "kalman" || method == "adaptive_kalman") {
+      const double weight = method == "adaptive_kalman" ? std::max(.1, confidence.at(i)) : 1;
+      result.push_back(filter.Update(poses[i], dt, 1 / (weight * weight)));
+      continue;
+    }
+    if (method == "ema") {
+      const double alpha = 1 - std::exp(-1 / sigma);
+      result.push_back(i == 0 ? poses[i] : alpha * poses[i] + (1 - alpha) * result.back());
       continue;
     }
     Pose average(0, 0, 0, 0);
     double total = 0;
     const int first = std::max(0, i - radius);
-    const int last = i + std::min(radius, static_cast<int>(poses.size()) - 1 - i);
+    const int future = method == "causal_average" ? 0 : method == "fixed_lag" ? lag : radius;
+    const int last = i + std::min(future, static_cast<int>(poses.size()) - 1 - i);
     for (int j = first; j <= last; ++j) {
       const double normalized = (i - j) / sigma;
-      const double weight = method == "gaussian" ? std::exp(-0.5 * normalized * normalized) : 1;
+      const double weight = method == "gaussian" || method == "fixed_lag"
+                                ? std::exp(-0.5 * normalized * normalized)
+                                : 1;
       average += weight * poses[j];
       total += weight;
     }

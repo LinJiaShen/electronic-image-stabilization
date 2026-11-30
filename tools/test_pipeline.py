@@ -51,6 +51,15 @@ class PipelineTest(unittest.TestCase):
             safe_summary, _ = evaluate(directory / "truth.json", directory / "safe.csv")
             self.assertEqual(safe_summary["border_frames"], 0)
             self.assertAlmostEqual(safe_summary["crop_lookahead_ms"], 4700 / 3)
+            phase2 = commands.copy()
+            phase2[6] = str(directory / "phase2.csv")
+            phase2[8] = "fixed_lag"
+            subprocess.run(phase2 + ["--lag", "3", "--geometry", "edge",
+                                     "--confidence", "yes"], check=True, capture_output=True)
+            phase2_summary, diagnostics = evaluate(directory / "truth.json", directory / "phase2.csv")
+            self.assertAlmostEqual(phase2_summary["lookahead_ms"], 100)
+            self.assertLess(phase2_summary["transfer_px"], 1)
+            self.assertIn("fallback_reason", diagnostics["rows"][0])
             original = (directory / "input.avi").read_bytes()
             aliased = commands.copy()
             aliased[4] = str(directory / "missing" / ".." / "input.avi")

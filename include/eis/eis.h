@@ -15,6 +15,10 @@ struct Options {
   double fb_limit = 1.25;
   bool translation = false;
   double threshold = 2;
+  int lk_window = 21;
+  int lk_depth = 3;
+  bool fresh = false;
+  bool edges = false;
 };
 
 struct Motion {
@@ -23,6 +27,11 @@ struct Motion {
   int detected = 0;
   int rejected = 0;
   int inliers = 0;
+  int forward = 0, backward = 0;
+  bool reset = false;
+  std::string fit = "global";
+  Pose candidate{};
+  double feature_coverage = 0;
   double ratio = 0;
   double coverage = 0;
   double residual = 0;
@@ -40,6 +49,8 @@ Matrix Correction(const Matrix& raw, const Matrix& target);
 Matrix Zoom(cv::Size size, double zoom);
 Motion Estimate(const std::vector<cv::Point2f>& from, const std::vector<cv::Point2f>& to,
                 cv::Size size, const Options& options);
+double Confidence(const Motion& motion);
+Matrix ScaleCorrection(const Matrix& correction, double gain, cv::Size size);
 class Tracker {
  public:
   explicit Tracker(Options options) : options_(options) {}
@@ -54,7 +65,7 @@ class Tracker {
 class Kalman {
  public:
   Kalman(double q, double r) : q_(q), r_(r) {}
-  Pose Update(const Pose& measure, double dt);
+  Pose Update(const Pose& measure, double dt, double variance_factor = 1);
 
  private:
   double q_, r_;
@@ -64,7 +75,8 @@ class Kalman {
 };
 
 std::vector<Pose> Smooth(const std::vector<Pose>& poses, const std::string& method, int radius,
-                         double sigma, double dt, double q, double r);
+                         double sigma, double dt, double q, double r, int lag = 0,
+                         const std::vector<double>& confidence = {});
 void Warp(const cv::Mat& frame, const Matrix& correction, int interpolation, cv::Mat& output,
           cv::Mat& mask);
 double RequiredZoom(const Matrix& correction, cv::Size size);

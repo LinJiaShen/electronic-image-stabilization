@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -22,6 +23,11 @@ struct Row {
   eis::Pose raw{};
   eis::Pose increment{};
   std::string status;
+  std::string fit;
+  eis::Pose candidate{};
+  int forward = 0, backward = 0;
+  bool reset = false;
+  double feature_coverage = 0, confidence = 0;
   int detected = 0, tracked = 0, rejected = 0, inliers = 0;
   double ratio = 0, coverage = 0, residual = 0, fb = 0;
   double detect = 0, track = 0, estimate = 0, compose = 0, decode = 0;
@@ -38,7 +44,9 @@ int Run(int argc, char** argv) {
                  "  [--radius 10] [--sigma 4] [--q 30] [--r 9] [--zoom 1.12|safe]\n"
                  "  [--interpolation linear|nearest] [--features 360] [--separation 12]\n"
                  "  [--fb 1.25] [--threshold 2] [--threads 1] [--visualization prefix]\n"
-                 "  [--benchmark yes] (skip encoding)\n";
+                 "  [--benchmark yes] [--tracking baseline|wide] [--geometry global|edge]\n"
+                 "  [--confidence no|yes] [--lag 0] [--matches file.csv]\n"
+                 "  Extra methods: causal_average, ema, fixed_lag, adaptive_kalman\n";
     return argc == 1 ? 2 : 0;
   }
   std::map<std::string, std::string> args{{"input", ""},
@@ -58,7 +66,12 @@ int Run(int argc, char** argv) {
                                           {"fb", "1.25"},
                                           {"threshold", "2"},
                                           {"threads", "1"},
-                                          {"benchmark", "no"}};
+                                          {"benchmark", "no"},
+                                          {"tracking", "baseline"},
+                                          {"geometry", "global"},
+                                          {"confidence", "no"},
+                                          {"lag", "0"},
+                                          {"matches", ""}};
   for (int i = 1; i < argc; i += 2) {
     const std::string key(argv[i]);
     if (i + 1 == argc || key.rfind("--", 0) != 0 || !args.count(key.substr(2))) {
@@ -80,7 +93,10 @@ int Run(int argc, char** argv) {
       if (args[key] == option) return args[key];
     throw std::invalid_argument("Invalid --" + key);
   };
-  const auto method = choice("method", {"original", "average", "gaussian", "kalman"});
+  const auto method = choice("method", {"original", "average", "gaussian", "kalman",
+                                        "causal_average", "ema", "fixed_lag", "adaptive_kalman"});
+  const bool confidence_policy = choice("confidence", {"no", "yes"}) == "yes";
+  const int lag = static_cast<int>(number("lag", 0, 10000, true));
   const bool benchmark = choice("benchmark", {"yes", "no"}) == "yes";
   const bool safe = args["zoom"] == "safe";
   double zoom = safe ? 1 : number("zoom", 1, 10);
@@ -96,6 +112,12 @@ int Run(int argc, char** argv) {
   options.separation = number("separation", 1, 1000);
   options.fb_limit = number("fb", 0.01, 100);
   options.threshold = number("threshold", 0.01, 100);
+  options.edges = choice("geometry", {"global", "edge"}) == "edge";
+  if (choice("tracking", {"baseline", "wide"}) == "wide") {
+    options.lk_window = 31;
+    options.lk_depth = 4;
+    options.fresh = true;
+  }
   cv::setNumThreads(static_cast<int>(number("threads", 1, 64, true)));
   cv::setRNGSeed(42);
   if (args["input"].empty() || args["metrics"].empty() || (!benchmark && args["output"].empty())) {
@@ -105,8 +127,10 @@ int Run(int argc, char** argv) {
   namespace fs = std::filesystem;
   std::vector<fs::path> paths{fs::u8path(args["input"]), fs::u8path(args["metrics"])};
   if (!benchmark) paths.push_back(fs::u8path(args["output"]));
+  if (!args["matches"].empty()) paths.push_back(fs::u8path(args["matches"]));
   if (!args["visualization"].empty()) {
     paths.push_back(fs::u8path(args["visualization"] + "_tracks.png"));
+    paths.push_back(fs::u8path(args["visualization"] + "_failure.png"));
   }
   for (size_t i = 0; i < paths.size(); ++i) {
     for (size_t j = 0; j < i; ++j) {
@@ -122,10 +146,16 @@ int Run(int argc, char** argv) {
     throw std::runtime_error("Cannot open input with a valid frame rate");
   }
   eis::Tracker tracker(options);
+  std::ofstream matches;
+  if (!args["matches"].empty()) {
+    matches.open(args["matches"]);
+    if (!matches) throw std::runtime_error("Cannot write correspondences");
+    matches << "frame,x,y,u,v\n";
+  }
   std::vector<Row> rows;
   std::vector<eis::Pose> raw;
   eis::Matrix accumulated = eis::Matrix::eye();
-  cv::Mat frame, previous, best_visualization;
+  cv::Mat frame, previous, best_visualization, failure_visualization;
   size_t most_outliers = 0;
   cv::Size size;
   for (;;) {
@@ -142,6 +172,13 @@ int Run(int argc, char** argv) {
     row.increment = eis::Decompose(update.matrix, 0);
     row.compose = Ms(compose);
     row.status = update.status;
+    row.fit = update.fit;
+    row.candidate = update.candidate;
+    row.forward = update.forward;
+    row.backward = update.backward;
+    row.reset = update.reset;
+    row.feature_coverage = update.feature_coverage;
+    row.confidence = eis::Confidence(update);
     row.detected = update.detected;
     row.tracked = static_cast<int>(update.from.size());
     row.rejected = update.rejected;
@@ -153,47 +190,75 @@ int Run(int argc, char** argv) {
     row.detect = update.detect_ms;
     row.track = update.track_ms;
     row.estimate = update.estimate_ms;
+    if (matches.is_open()) {
+      for (size_t j = 0; j < update.from.size(); ++j) {
+        matches << rows.size() << ',' << update.from[j].x << ',' << update.from[j].y << ','
+                << update.to[j].x << ',' << update.to[j].y << '\n';
+      }
+    }
     rows.push_back(row);
     raw.push_back(row.raw);
     if (!args["visualization"].empty()) {
-      const size_t outliers = update.rejected_from.size() +
-                              (update.mask.empty() ? 0 : update.mask.size() - update.inliers);
-      if (!previous.empty() && update.status == "ok" &&
-          (best_visualization.empty() || outliers > most_outliers)) {
-        most_outliers = outliers;
-        best_visualization = previous.clone();
+      const size_t outliers =
+          update.rejected_from.size() +
+          static_cast<size_t>(std::count(update.mask.begin(), update.mask.end(), 0));
+      const bool accepted = update.status == "ok";
+      if (!previous.empty() &&
+          ((accepted && (best_visualization.empty() || outliers > most_outliers)) ||
+           (!accepted && failure_visualization.empty()))) {
+        if (accepted) most_outliers = outliers;
+        cv::Mat& picture = accepted ? best_visualization : failure_visualization;
+        picture = previous.clone();
         for (size_t i = 0; i < update.from.size(); ++i) {
-          const cv::Scalar color =
-              update.mask[i] ? cv::Scalar(65, 220, 65) : cv::Scalar(25, 80, 255);
-          cv::circle(best_visualization, update.from[i], 2, color, 1, cv::LINE_AA);
-          cv::arrowedLine(best_visualization, update.from[i], update.to[i], color, 1, cv::LINE_AA);
+          const cv::Scalar color = i < update.mask.size() && update.mask[i]
+                                       ? cv::Scalar(65, 220, 65)
+                                       : cv::Scalar(25, 80, 255);
+          cv::circle(picture, update.from[i], 2, color, 1, cv::LINE_AA);
+          cv::arrowedLine(picture, update.from[i], update.to[i], color, 1, cv::LINE_AA);
         }
         for (auto point : update.rejected_from) {
-          cv::drawMarker(best_visualization, point, cv::Scalar(0, 175, 255),
-                         cv::MARKER_TILTED_CROSS, 7);
+          cv::drawMarker(picture, point, cv::Scalar(0, 175, 255), cv::MARKER_TILTED_CROSS, 7);
         }
+        cv::putText(picture, std::to_string(rows.size() - 1) + " " + update.status, {10, 24},
+                    cv::FONT_HERSHEY_SIMPLEX, .6, cv::Scalar(255, 255, 255), 2);
       }
       previous = frame.clone();
     }
   }
   if (rows.empty()) throw std::runtime_error("Input contains no decodable frames");
+  if (matches.is_open()) {
+    matches.flush();
+    if (!matches) throw std::runtime_error("Writing correspondences failed");
+  }
   input.release();
   if (!best_visualization.empty() &&
       !cv::imwrite(args["visualization"] + "_tracks.png", best_visualization)) {
     throw std::runtime_error("Cannot write visualization");
   }
+  if (!failure_visualization.empty() &&
+      !cv::imwrite(args["visualization"] + "_failure.png", failure_visualization)) {
+    throw std::runtime_error("Cannot write failure visualization");
+  }
 
   const auto smoothing = Clock::now();
-  const auto target = eis::Smooth(raw, method, radius, sigma, 1 / fps, q, r);
+  std::vector<double> confidence;
+  for (const auto& row : rows) confidence.push_back(row.confidence);
+  const auto target = eis::Smooth(raw, method, radius, sigma, 1 / fps, q, r, lag, confidence);
   const double smoothing_ms = Ms(smoothing);
   std::vector<eis::Matrix> corrections;
   std::vector<double> required;
   std::vector<double> border_ms;
+  std::vector<double> correction_gains;
+  double recovery = 1;
   for (size_t i = 0; i < rows.size(); ++i) {
     const auto start = Clock::now();
     corrections.push_back(method == "original"
                               ? eis::Matrix::eye()
                               : eis::Correction(eis::Compose(raw[i]), eis::Compose(target[i])));
+    recovery = confidence[i] == 0 ? 0 : std::min(1., recovery + .2);
+    const double gain = confidence_policy ? recovery * confidence[i] : 1;
+    corrections.back() = eis::ScaleCorrection(corrections.back(), gain, size);
+    correction_gains.push_back(gain);
     required.push_back(eis::RequiredZoom(corrections.back(), size));
     if (safe) zoom = std::max(zoom, required.back());
     border_ms.push_back(Ms(start));
@@ -216,11 +281,14 @@ int Run(int argc, char** argv) {
              ",correction_x,correction_y,correction_theta,correction_log_scale"
              ",zoom,required_zoom,retained_area,invalid_area,lookahead_frames,crop_lookahead_frames"
              ",detect_ms,track_ms,estimate_ms,compose_ms,smooth_ms,border_ms,warp_ms,decode_ms,"
-             "encode_ms\n";
+             "encode_ms,forward_valid,backward_valid,feature_coverage,model_valid,rejection_reason,"
+             "fallback_reason,reinitialized,fit,confidence,correction_gain,correction_center_px,"
+             "candidate_dx,candidate_dy,candidate_theta,candidate_log_scale\n";
   const auto zoom_matrix = eis::Zoom(size, zoom);
-  const int lookahead = method == "average" || method == "gaussian"
-                            ? static_cast<int>(std::min<size_t>(radius, rows.size() - 1))
-                            : 0;
+  const int future = method == "fixed_lag"                         ? lag
+                     : method == "average" || method == "gaussian" ? radius
+                                                                   : 0;
+  const auto lookahead = std::min<size_t>(future, rows.size() - 1);
   const size_t crop_lookahead = safe ? rows.size() - 1 : 0;
   for (size_t i = 0; i < rows.size(); ++i) {
     const auto decode = Clock::now();
@@ -248,7 +316,14 @@ int Run(int argc, char** argv) {
             << ',' << lookahead << ',' << crop_lookahead << ',' << row.detect << ',' << row.track
             << ',' << row.estimate << ',' << row.compose << ',' << smoothing_ms / rows.size() << ','
             << border_total << ',' << warp_ms << ',' << row.decode + decode_ms << ',' << encode_ms
-            << '\n';
+            << ',' << row.forward << ',' << row.backward << ',' << row.feature_coverage << ','
+            << (row.status == "ok") << ',' << (row.reset ? row.status : "") << ','
+            << (row.reset ? "hold_pose_" + row.status : "") << ',' << row.reset << ',' << row.fit
+            << ',' << row.confidence << ',' << correction_gains[i];
+    const cv::Vec3d center((size.width - 1) / 2., (size.height - 1) / 2., 1);
+    metrics << ',' << cv::norm(corrections[i] * center - center);
+    WritePose(metrics, row.candidate);
+    metrics << '\n';
   }
   metrics.flush();
   if (!metrics) throw std::runtime_error("Writing metrics failed");

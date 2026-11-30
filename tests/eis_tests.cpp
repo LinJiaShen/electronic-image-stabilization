@@ -65,6 +65,44 @@ void Smoothing() {
   const auto prefix = eis::Smooth(p, "kalman", 1, 1, 1, 0, 1);
   Near(full[1][0], 6 * 101. / 102.);
   Near(full[1][0], prefix[1][0]);
+  p.emplace_back(90, 0, 0, 0);
+  for (const auto* method : {"causal_average", "ema", "adaptive_kalman"}) {
+    p.back()[0] = 90;
+    const auto before = eis::Smooth(p, method, 2, 1, 1, 1, 1, 0, {1, 1, 1});
+    p.back()[0] = 999;
+    const auto after = eis::Smooth(p, method, 2, 1, 1, 1, 1, 0, {1, 1, 1});
+    Near(before[1][0], after[1][0]);
+  }
+  const auto lag = eis::Smooth(p, "fixed_lag", 2, 1, 1, 1, 1, 1);
+  Near(lag[0][0], 6 * std::exp(-.5) / (1 + std::exp(-.5)));
+  const auto shift = eis::Compose({6, -4, 0, 0});
+  Near(cv::norm(eis::ScaleCorrection(shift, 0, {640, 480}) - eis::Matrix::eye()), 0);
+  Near(eis::ScaleCorrection(shift, .5, {640, 480})(0, 2), 3);
+}
+void EdgeConsensus() {
+  std::vector<cv::Point2f> a, b;
+  for (float y : {10.f, 50.f, 150.f, 190.f}) {
+    for (float x : {10.f, 30.f, 170.f, 190.f, 180.f}) {
+      a.emplace_back(x, y);
+      b.emplace_back(x + 2, y);
+    }
+  }
+  for (float y = 45; y < 155; y += 11) {
+    for (float x = 45; x < 155; x += 11) {
+      a.emplace_back(x, y);
+      b.emplace_back(x + 12, y);
+    }
+  }
+  Near(eis::Estimate(a, b, {200, 200}, {}).matrix(0, 2), 12, 1e-5);
+  eis::Options options;
+  options.edges = true;
+  const auto fit = eis::Estimate(a, b, {200, 200}, options);
+  Check(fit.fit == "edge" && fit.status == "ok", "Distributed edge consensus");
+  Near(fit.matrix(0, 2), 2, 1e-5);
+  Check(eis::Confidence(fit) > .9, "Clean edge confidence");
+  eis::Motion rejected;
+  rejected.status = "insufficient_inliers";
+  Near(eis::Confidence(rejected), 0);
 }
 void Image() {
   cv::Mat1b image(100, 100, uchar(0));
@@ -93,6 +131,7 @@ int main() {
     cv::setNumThreads(1);
     Geometry();
     Estimation();
+    EdgeConsensus();
     Smoothing();
     Image();
   } catch (const std::exception& error) {
