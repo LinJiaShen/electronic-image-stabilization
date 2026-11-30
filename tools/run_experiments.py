@@ -82,7 +82,7 @@ def run(exe, root, quick=False):
                     processor=platform.processor(), physical_cores=psutil.cpu_count(logical=False),
                     logical_cores=psutil.cpu_count(), python=platform.python_version(),
                     python_opencv=cv2.__version__, opencv_threads=1, jobs={},
-                    warmup="One full unrecorded run per resolution. Timed runs include frame zero.",
+                    warmup="One full run excluded from aggregates per resolution. Timed runs include frame zero.",
                     rss="20 ms process sampling, Windows uses peak working set when available",
                     cpu="Sampled child cumulative CPU time divided by wall time, one core = 100%")
     records = {}
@@ -151,4 +151,3 @@ if __name__ == "__main__":
     parser.add_argument("--quick", action="store_true")
     args = parser.parse_args()
     run(args.exe.resolve(), args.directory, args.quick)
-

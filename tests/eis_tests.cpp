@@ -1,9 +1,9 @@
-#include "eis/eis.h"
-
 #include <cmath>
 #include <iostream>
-#include <stdexcept>
 #include <opencv2/imgproc.hpp>
+#include <stdexcept>
+
+#include "eis/eis.h"
 
 namespace {
 void Check(bool value, const char* message) {
@@ -33,7 +33,7 @@ void Estimation() {
   std::vector<cv::Point2f> a, b;
   for (int y : {20, 60, 120}) {
     for (int x : {20, 60, 120, 180}) {
-      a.emplace_back(x, y);
+      a.emplace_back(static_cast<float>(x), static_cast<float>(y));
       b.emplace_back(1.02f * x - .07f * y + 4, .07f * x + 1.02f * y - 3);
     }
   }
@@ -100,4 +100,3 @@ int main() {
     return 1;
   }
 }
-

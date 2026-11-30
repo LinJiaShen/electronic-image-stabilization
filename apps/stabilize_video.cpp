@@ -1,15 +1,16 @@
-#include "eis/eis.h"
-
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <map>
-#include <stdexcept>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 #include <opencv2/videoio.hpp>
+#include <stdexcept>
+
+#include "eis/eis.h"
 
 namespace {
 using Clock = std::chrono::steady_clock;
@@ -40,12 +41,24 @@ int Run(int argc, char** argv) {
                  "  [--benchmark yes] (skip encoding)\n";
     return argc == 1 ? 2 : 0;
   }
-  std::map<std::string, std::string> args{
-      {"input", ""}, {"output", ""}, {"metrics", ""}, {"visualization", ""},
-      {"method", "gaussian"}, {"model", "similarity"}, {"radius", "10"},
-      {"sigma", "4"}, {"q", "30"}, {"r", "9"}, {"zoom", "1.12"},
-      {"interpolation", "linear"}, {"features", "360"}, {"separation", "12"},
-      {"fb", "1.25"}, {"threshold", "2"}, {"threads", "1"}, {"benchmark", "no"}};
+  std::map<std::string, std::string> args{{"input", ""},
+                                          {"output", ""},
+                                          {"metrics", ""},
+                                          {"visualization", ""},
+                                          {"method", "gaussian"},
+                                          {"model", "similarity"},
+                                          {"radius", "10"},
+                                          {"sigma", "4"},
+                                          {"q", "30"},
+                                          {"r", "9"},
+                                          {"zoom", "1.12"},
+                                          {"interpolation", "linear"},
+                                          {"features", "360"},
+                                          {"separation", "12"},
+                                          {"fb", "1.25"},
+                                          {"threshold", "2"},
+                                          {"threads", "1"},
+                                          {"benchmark", "no"}};
   for (int i = 1; i < argc; i += 2) {
     const std::string key(argv[i]);
     if (i + 1 == argc || key.rfind("--", 0) != 0 || !args.count(key.substr(2))) {
@@ -56,14 +69,15 @@ int Run(int argc, char** argv) {
   const auto number = [&](const std::string& key, double low, double high, bool integer = false) {
     size_t consumed = 0;
     const double value = std::stod(args[key], &consumed);
-    if (consumed != args[key].size() || !std::isfinite(value) || value < low ||
-        value > high || (integer && value != std::floor(value))) {
+    if (consumed != args[key].size() || !std::isfinite(value) || value < low || value > high ||
+        (integer && value != std::floor(value))) {
       throw std::invalid_argument("Invalid --" + key);
     }
     return value;
   };
   const auto choice = [&](const std::string& key, std::initializer_list<std::string> allowed) {
-    for (const auto& option : allowed) if (args[key] == option) return args[key];
+    for (const auto& option : allowed)
+      if (args[key] == option) return args[key];
     throw std::invalid_argument("Invalid --" + key);
   };
   const auto method = choice("method", {"original", "average", "gaussian", "kalman"});
@@ -74,7 +88,8 @@ int Run(int argc, char** argv) {
   const double sigma = number("sigma", 0.01, 10000);
   const double q = number("q", 0, 1e9), r = number("r", 1e-9, 1e9);
   const int interpolation = choice("interpolation", {"nearest", "linear"}) == "nearest"
-                                ? cv::INTER_NEAREST : cv::INTER_LINEAR;
+                                ? cv::INTER_NEAREST
+                                : cv::INTER_LINEAR;
   eis::Options options;
   options.translation = choice("model", {"translation", "similarity"}) == "translation";
   options.features = static_cast<int>(number("features", 6, 5000, true));
@@ -83,14 +98,22 @@ int Run(int argc, char** argv) {
   options.threshold = number("threshold", 0.01, 100);
   cv::setNumThreads(static_cast<int>(number("threads", 1, 64, true)));
   cv::setRNGSeed(42);
-  if (args["input"].empty() || args["metrics"].empty() ||
-      (!benchmark && args["output"].empty())) {
-    throw std::invalid_argument("Input and metrics paths are required, plus output outside benchmark mode");
+  if (args["input"].empty() || args["metrics"].empty() || (!benchmark && args["output"].empty())) {
+    throw std::invalid_argument(
+        "Input and metrics paths are required, plus output outside benchmark mode");
   }
-  // Resolve aliases before any file is opened for writing.
-  for (const auto& key : {"metrics", "output", "visualization"}) {
-    if (!args[key].empty() && args[key] == args["input"]) {
-      throw std::invalid_argument("Input and output paths must differ");
+  namespace fs = std::filesystem;
+  std::vector<fs::path> paths{fs::u8path(args["input"]), fs::u8path(args["metrics"])};
+  if (!benchmark) paths.push_back(fs::u8path(args["output"]));
+  if (!args["visualization"].empty()) {
+    paths.push_back(fs::u8path(args["visualization"] + "_tracks.png"));
+  }
+  for (size_t i = 0; i < paths.size(); ++i) {
+    for (size_t j = 0; j < i; ++j) {
+      if (fs::weakly_canonical(paths[i]) == fs::weakly_canonical(paths[j]) ||
+          (fs::exists(paths[i]) && fs::exists(paths[j]) && fs::equivalent(paths[i], paths[j]))) {
+        throw std::invalid_argument("Input, video, metrics and visualization paths must differ");
+      }
     }
   }
   cv::VideoCapture input(args["input"]);
@@ -134,18 +157,20 @@ int Run(int argc, char** argv) {
     raw.push_back(row.raw);
     if (!args["visualization"].empty()) {
       const size_t outliers = update.rejected_from.size() +
-          (update.mask.empty() ? 0 : update.mask.size() - update.inliers);
+                              (update.mask.empty() ? 0 : update.mask.size() - update.inliers);
       if (!previous.empty() && update.status == "ok" &&
           (best_visualization.empty() || outliers > most_outliers)) {
         most_outliers = outliers;
         best_visualization = previous.clone();
         for (size_t i = 0; i < update.from.size(); ++i) {
-          const cv::Scalar color = update.mask[i] ? cv::Scalar(65, 220, 65) : cv::Scalar(25, 80, 255);
+          const cv::Scalar color =
+              update.mask[i] ? cv::Scalar(65, 220, 65) : cv::Scalar(25, 80, 255);
           cv::circle(best_visualization, update.from[i], 2, color, 1, cv::LINE_AA);
           cv::arrowedLine(best_visualization, update.from[i], update.to[i], color, 1, cv::LINE_AA);
         }
         for (auto point : update.rejected_from) {
-          cv::drawMarker(best_visualization, point, cv::Scalar(0, 175, 255), cv::MARKER_TILTED_CROSS, 7);
+          cv::drawMarker(best_visualization, point, cv::Scalar(0, 175, 255),
+                         cv::MARKER_TILTED_CROSS, 7);
         }
       }
       previous = frame.clone();
@@ -166,8 +191,9 @@ int Run(int argc, char** argv) {
   std::vector<double> border_ms;
   for (size_t i = 0; i < rows.size(); ++i) {
     const auto start = Clock::now();
-    corrections.push_back(method == "original" ? eis::Matrix::eye() :
-        eis::Correction(eis::Compose(raw[i]), eis::Compose(target[i])));
+    corrections.push_back(method == "original"
+                              ? eis::Matrix::eye()
+                              : eis::Correction(eis::Compose(raw[i]), eis::Compose(target[i])));
     required.push_back(eis::RequiredZoom(corrections.back(), size));
     if (safe) zoom = std::max(zoom, required.back());
     border_ms.push_back(Ms(start));
@@ -177,21 +203,25 @@ int Run(int argc, char** argv) {
   }
   input.open(args["input"]);
   cv::VideoWriter writer;
-  if (!benchmark && !writer.open(args["output"], cv::VideoWriter::fourcc('M', 'J', 'P', 'G'),
-                                 fps, size)) {
+  if (!benchmark &&
+      !writer.open(args["output"], cv::VideoWriter::fourcc('M', 'J', 'P', 'G'), fps, size)) {
     throw std::runtime_error("Cannot open output video");
   }
   std::ofstream metrics(args["metrics"]);
   if (!metrics) throw std::runtime_error("Cannot open metrics file");
   metrics << std::setprecision(12)
           << "frame,time,status,detected,tracked,rejected,inliers,inlier_ratio,coverage,residual,fb"
-             ",dx,dy,dtheta,dlog_scale,x,y,theta,log_scale,target_x,target_y,target_theta,target_log_scale"
+             ",dx,dy,dtheta,dlog_scale,x,y,theta,log_scale,target_x,target_y,target_theta,target_"
+             "log_scale"
              ",correction_x,correction_y,correction_theta,correction_log_scale"
-             ",zoom,required_zoom,retained_area,invalid_area,lookahead_frames"
-             ",detect_ms,track_ms,estimate_ms,compose_ms,smooth_ms,border_ms,warp_ms,decode_ms,encode_ms\n";
+             ",zoom,required_zoom,retained_area,invalid_area,lookahead_frames,crop_lookahead_frames"
+             ",detect_ms,track_ms,estimate_ms,compose_ms,smooth_ms,border_ms,warp_ms,decode_ms,"
+             "encode_ms\n";
   const auto zoom_matrix = eis::Zoom(size, zoom);
   const int lookahead = method == "average" || method == "gaussian"
-      ? static_cast<int>(std::min<size_t>(radius, rows.size() - 1)) : 0;
+                            ? static_cast<int>(std::min<size_t>(radius, rows.size() - 1))
+                            : 0;
+  const size_t crop_lookahead = safe ? rows.size() - 1 : 0;
   for (size_t i = 0; i < rows.size(); ++i) {
     const auto decode = Clock::now();
     if (!input.read(frame)) throw std::runtime_error("Second pass ended early");
@@ -207,23 +237,24 @@ int Run(int argc, char** argv) {
     if (writer.isOpened()) writer.write(output);
     const double encode_ms = writer.isOpened() ? Ms(encode) : 0;
     const auto& row = rows[i];
-    metrics << i << ',' << i / fps << ',' << row.status << ',' << row.detected << ','
-            << row.tracked << ',' << row.rejected << ',' << row.inliers << ',' << row.ratio
-            << ',' << row.coverage << ',' << row.residual << ',' << row.fb;
+    metrics << i << ',' << i / fps << ',' << row.status << ',' << row.detected << ',' << row.tracked
+            << ',' << row.rejected << ',' << row.inliers << ',' << row.ratio << ',' << row.coverage
+            << ',' << row.residual << ',' << row.fb;
     WritePose(metrics, row.increment);
     WritePose(metrics, row.raw);
     WritePose(metrics, target[i]);
     WritePose(metrics, eis::Decompose(corrections[i], 0));
-    metrics << ',' << zoom << ',' << required[i] << ',' << 1 / (zoom * zoom) << ','
-            << invalid << ',' << lookahead << ',' << row.detect << ',' << row.track << ','
-            << row.estimate << ',' << row.compose << ',' << smoothing_ms / rows.size()
-            << ',' << border_total << ',' << warp_ms << ',' << row.decode + decode_ms
-            << ',' << encode_ms << '\n';
+    metrics << ',' << zoom << ',' << required[i] << ',' << 1 / (zoom * zoom) << ',' << invalid
+            << ',' << lookahead << ',' << crop_lookahead << ',' << row.detect << ',' << row.track
+            << ',' << row.estimate << ',' << row.compose << ',' << smoothing_ms / rows.size() << ','
+            << border_total << ',' << warp_ms << ',' << row.decode + decode_ms << ',' << encode_ms
+            << '\n';
   }
   metrics.flush();
   if (!metrics) throw std::runtime_error("Writing metrics failed");
   std::cout << rows.size() << " frames, " << fps << " FPS source, " << lookahead
-            << " look-ahead frames, OpenCV " << CV_VERSION << '\n';
+            << " smoothing look-ahead frames, " << crop_lookahead
+            << " crop look-ahead frames, OpenCV " << CV_VERSION << '\n';
   return 0;
 }
 }  // namespace
@@ -236,4 +267,3 @@ int main(int argc, char** argv) {
     return 1;
   }
 }
-

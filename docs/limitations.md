@@ -1,0 +1,7 @@
+# Limitations
+
+This research prototype uses frames and nominal FPS. It models dominant two-dimensional image motion. It does not use inertial data, row timing, depth, metric camera calibration, an optical actuator, a map, or ISP integration. Parallax, large moving foreground regions, blur, cuts, rolling shutter and saturation can break the global fit. Failed increments lose motion information and later recovery can preserve a positional offset. A valid geometric mask limits border artifacts but cannot recover lost sensor coverage. Safe zoom constrains one fixed center, which can require strong cropping on extreme sequences.
+
+The executable writes video-only MJPEG, retains a trajectory in memory and decodes twice. Prefer constant-rate, even-sized inputs for reproducible codec behavior. The first decode failure terminates the first pass, so a partly corrupt stream can yield a shorter decoded prefix. The second pass must reproduce that frame count. Centered smoothing and sequence-wide safe zoom need future information. The Kalman estimator is causal and fixed zoom preserves that property algebraically. Batch video I/O and observed throughput do not establish streaming deadlines.
+
+The rendered scenes are planar and use a known, synthetic shake model. Real results are apparent-motion proxies on two public excerpts. Broader capture diversity, live streaming, ORB as a stabilization frontend, affine and homography stabilization, adaptive cropping and inertial integration remain outside the delivered implementation.

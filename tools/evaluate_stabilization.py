@@ -101,6 +101,8 @@ def evaluate(truth_path, metrics_path):
         zoom=float(column("zoom")[0]), zoom_std=float(column("zoom").std()),
         required_zoom=float(column("required_zoom").max()),
         lookahead_ms=1000 * column("lookahead_frames")[0] / truth["fps"],
+        crop_lookahead_ms=1000 * float(rows[0].get("crop_lookahead_frames", 0)) / truth["fps"]
+        if "crop_lookahead_frames" in rows[0] else None,
         mean_ms=float(total.mean()), p50_ms=float(np.percentile(total, 50)),
         p95_ms=float(np.percentile(total, 95)),
         p99_ms=float(np.percentile(total, 99)) if len(rows) >= 100 else None,
@@ -122,4 +124,3 @@ if __name__ == "__main__":
     parser.add_argument("metrics", type=Path)
     args = parser.parse_args()
     print(json.dumps(evaluate(args.truth, args.metrics)[0], indent=2))
-

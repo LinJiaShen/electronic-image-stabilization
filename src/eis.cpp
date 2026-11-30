@@ -4,10 +4,10 @@
 #include <chrono>
 #include <cmath>
 #include <limits>
-#include <stdexcept>
 #include <opencv2/calib3d.hpp>
 #include <opencv2/imgproc.hpp>
 #include <opencv2/video/tracking.hpp>
+#include <stdexcept>
 
 namespace eis {
 namespace {
@@ -32,18 +32,15 @@ Pose Decompose(const Matrix& m, double last_angle) {
           std::log(std::hypot(m(0, 0), m(1, 0)))};
 }
 
-Matrix Correction(const Matrix& raw, const Matrix& target) {
-  return target * raw.inv();
-}
+Matrix Correction(const Matrix& raw, const Matrix& target) { return target * raw.inv(); }
 
 Matrix Zoom(cv::Size size, double zoom) {
-  return Compose({(1 - zoom) * (size.width - 1) / 2,
-                  (1 - zoom) * (size.height - 1) / 2, 0, std::log(zoom)});
+  return Compose(
+      {(1 - zoom) * (size.width - 1) / 2, (1 - zoom) * (size.height - 1) / 2, 0, std::log(zoom)});
 }
 
-Motion Estimate(const std::vector<cv::Point2f>& from,
-                const std::vector<cv::Point2f>& to, cv::Size size,
-                const Options& options) {
+Motion Estimate(const std::vector<cv::Point2f>& from, const std::vector<cv::Point2f>& to,
+                cv::Size size, const Options& options) {
   Motion result;
   result.from = from;
   result.to = to;
@@ -126,8 +123,7 @@ Motion Estimate(const std::vector<cv::Point2f>& from,
 }
 
 Motion Tracker::Update(const cv::Mat& frame) {
-  if (frame.empty() || frame.depth() != CV_8U ||
-      (frame.channels() != 1 && frame.channels() != 3) ||
+  if (frame.empty() || frame.depth() != CV_8U || (frame.channels() != 1 && frame.channels() != 3) ||
       (!previous_.empty() && frame.size() != previous_.size())) {
     previous_.release();
     points_.clear();
@@ -189,12 +185,16 @@ Motion Tracker::Update(const cv::Mat& frame) {
       cv::Rect tile(gx * gray.cols / kGrid, gy * gray.rows / kGrid,
                     (gx + 1) * gray.cols / kGrid - gx * gray.cols / kGrid,
                     (gy + 1) * gray.rows / kGrid - gy * gray.rows / kGrid);
-      const int occupied = static_cast<int>(std::count_if(
-          points_.begin(), points_.end(), [&](const auto& p) { return tile.contains(cv::Point(p)); }));
-      const int slots = std::min(quota - occupied, options_.features - static_cast<int>(points_.size()));
+      const int occupied =
+          static_cast<int>(std::count_if(points_.begin(), points_.end(), [&](const auto& p) {
+            return tile.contains(cv::Point(p));
+          }));
+      const int slots =
+          std::min(quota - occupied, options_.features - static_cast<int>(points_.size()));
       if (slots <= 0 || tile.width < 3 || tile.height < 3) continue;
       std::vector<cv::Point2f> corners;
-      cv::goodFeaturesToTrack(gray(tile), corners, slots, 0.01, options_.separation, available(tile));
+      cv::goodFeaturesToTrack(gray(tile), corners, slots, 0.01, options_.separation,
+                              available(tile));
       for (auto point : corners) {
         point += cv::Point2f(static_cast<float>(tile.x), static_cast<float>(tile.y));
         if (!available(cv::Point(point))) continue;
@@ -233,8 +233,8 @@ Pose Kalman::Update(const Pose& measure, double dt) {
   return output;
 }
 
-std::vector<Pose> Smooth(const std::vector<Pose>& poses, const std::string& method,
-                         int radius, double sigma, double dt, double q, double r) {
+std::vector<Pose> Smooth(const std::vector<Pose>& poses, const std::string& method, int radius,
+                         double sigma, double dt, double q, double r) {
   if (method == "original") return poses;
   if (method != "kalman" && method != "average" && method != "gaussian") {
     throw std::invalid_argument("Unknown smoothing method");
@@ -262,8 +262,8 @@ std::vector<Pose> Smooth(const std::vector<Pose>& poses, const std::string& meth
   return result;
 }
 
-void Warp(const cv::Mat& frame, const Matrix& correction, int interpolation,
-          cv::Mat& output, cv::Mat& mask) {
+void Warp(const cv::Mat& frame, const Matrix& correction, int interpolation, cv::Mat& output,
+          cv::Mat& mask) {
   const cv::Mat affine = cv::Mat(correction).rowRange(0, 2);
   cv::warpAffine(frame, output, affine, frame.size(), interpolation, cv::BORDER_CONSTANT);
   // Floating-point support counts any nonzero weight on a border pixel.
@@ -282,11 +282,10 @@ double RequiredZoom(const Matrix& correction, cv::Size size) {
     const double lower = source_center[axis];
     const double upper = 2 * center[axis] - lower;
     if (lower <= 0 || upper <= 0) return std::numeric_limits<double>::infinity();
-    const double reach = std::abs(inverse(axis, 0)) * center[0] +
-                         std::abs(inverse(axis, 1)) * center[1];
+    const double reach =
+        std::abs(inverse(axis, 0)) * center[0] + std::abs(inverse(axis, 1)) * center[1];
     zoom = std::max(zoom, reach / std::min(lower, upper));
   }
   return zoom;
 }
 }  // namespace eis
-

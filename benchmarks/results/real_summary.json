@@ -1,0 +1,82 @@
+{
+  "pedestrians": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Video_Codec_Test_pedestrian_area_1080p25.y4m.webm",
+    "sha1": "51e89a672896e45cca17aa46cd223630a6266e26",
+    "attribution": "Taurus Media Technik, CC0 1.0",
+    "command": [
+      "<stabilize_video>",
+      "--input",
+      "artifacts\\real\\pedestrians\\input.avi",
+      "--output",
+      "artifacts\\real\\pedestrians\\gaussian.avi",
+      "--metrics",
+      "artifacts\\real\\pedestrians\\frames.csv",
+      "--method",
+      "gaussian",
+      "--zoom",
+      "1.12"
+    ],
+    "frames": 150,
+    "fps": 25,
+    "size": [
+      640,
+      360
+    ],
+    "paired_steps": 134,
+    "fallback": 23,
+    "retained_area": 0.797193877551,
+    "mean_invalid_area": 0.0,
+    "proxy": [
+      {
+        "valid": 146,
+        "center_step_rms_px": 1.8016168546694995,
+        "angle_step_rms_deg": 0.28507322312124483
+      },
+      {
+        "valid": 134,
+        "center_step_rms_px": 2.2567671470489077,
+        "angle_step_rms_deg": 0.37484605974779367
+      }
+    ]
+  },
+  "riding": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/c/ca/Riding_a_street_in_Shanghai_01.webm",
+    "sha1": "9011bc70a65929e6fb6f99a66074d435c3915c0b",
+    "attribution": "Rose Abrams, CC BY 4.0",
+    "command": [
+      "<stabilize_video>",
+      "--input",
+      "artifacts\\real\\riding\\input.avi",
+      "--output",
+      "artifacts\\real\\riding\\gaussian.avi",
+      "--metrics",
+      "artifacts\\real\\riding\\frames.csv",
+      "--method",
+      "gaussian",
+      "--zoom",
+      "1.12"
+    ],
+    "frames": 150,
+    "fps": 29.969730941704036,
+    "size": [
+      640,
+      480
+    ],
+    "paired_steps": 68,
+    "fallback": 109,
+    "retained_area": 0.797193877551,
+    "mean_invalid_area": 5.6098090277799997e-05,
+    "proxy": [
+      {
+        "valid": 109,
+        "center_step_rms_px": 14.312196408079211,
+        "angle_step_rms_deg": 0.6441884786654611
+      },
+      {
+        "valid": 75,
+        "center_step_rms_px": 15.002449143630072,
+        "angle_step_rms_deg": 0.6826859667872596
+      }
+    ]
+  }
+}

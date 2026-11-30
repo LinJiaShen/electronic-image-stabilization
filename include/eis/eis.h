@@ -38,9 +38,8 @@ Matrix Compose(const Pose& p);
 Pose Decompose(const Matrix& m, double last_angle);
 Matrix Correction(const Matrix& raw, const Matrix& target);
 Matrix Zoom(cv::Size size, double zoom);
-Motion Estimate(const std::vector<cv::Point2f>& from,
-                const std::vector<cv::Point2f>& to, cv::Size size,
-                const Options& options);
+Motion Estimate(const std::vector<cv::Point2f>& from, const std::vector<cv::Point2f>& to,
+                cv::Size size, const Options& options);
 class Tracker {
  public:
   explicit Tracker(Options options) : options_(options) {}
@@ -64,11 +63,10 @@ class Kalman {
   cv::Matx22d covariance_[4]{};
 };
 
-std::vector<Pose> Smooth(const std::vector<Pose>& poses, const std::string& method,
-                         int radius, double sigma, double dt, double q, double r);
-void Warp(const cv::Mat& frame, const Matrix& correction, int interpolation,
-          cv::Mat& output, cv::Mat& mask);
+std::vector<Pose> Smooth(const std::vector<Pose>& poses, const std::string& method, int radius,
+                         double sigma, double dt, double q, double r);
+void Warp(const cv::Mat& frame, const Matrix& correction, int interpolation, cv::Mat& output,
+          cv::Mat& mask);
 double RequiredZoom(const Matrix& correction, cv::Size size);
 }  // namespace eis
 #endif
-

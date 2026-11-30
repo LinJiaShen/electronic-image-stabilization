@@ -45,6 +45,17 @@ class PipelineTest(unittest.TestCase):
             finally:
                 capture.release()
             self.assertEqual(frames, 48)
+            safe = commands + ["--zoom", "safe"]
+            safe[6] = str(directory / "safe.csv")
+            subprocess.run(safe, check=True, capture_output=True)
+            safe_summary, _ = evaluate(directory / "truth.json", directory / "safe.csv")
+            self.assertEqual(safe_summary["border_frames"], 0)
+            self.assertAlmostEqual(safe_summary["crop_lookahead_ms"], 4700 / 3)
+            original = (directory / "input.avi").read_bytes()
+            aliased = commands.copy()
+            aliased[4] = str(directory / "missing" / ".." / "input.avi")
+            self.assertNotEqual(subprocess.run(aliased, capture_output=True).returncode, 0)
+            self.assertEqual((directory / "input.avi").read_bytes(), original)
             for content in (b"", b"not a video"):
                 broken = directory / "broken.avi"
                 broken.write_bytes(content)
@@ -57,4 +68,3 @@ if __name__ == "__main__":
     parser.add_argument("exe", type=Path)
     EXE = parser.parse_args().exe.resolve()
     unittest.main(argv=[__file__])
-
