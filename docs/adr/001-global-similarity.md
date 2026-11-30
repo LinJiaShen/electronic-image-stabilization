@@ -1,0 +1,2 @@
+# ADR 001 · Global image motion
+Use translation and orientation-preserving similarity. Composing homogeneous matrices preserves rotation/translation coupling. Restricting degrees of freedom is useful when support is sparse. Spatial conditioning and residual gates reject suspicious estimates. On rejection hold the accumulated pose and reset tracked corners. Use a two-pass batch video executable to support centered windows with bounded frame storage.
